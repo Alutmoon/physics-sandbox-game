@@ -328,6 +328,21 @@ export function drawWorld(ctx, world, preview) {
     ctx.stroke();
   }
 
+  // wreck-challenge result banner: the demolition's visible payoff, shown
+  // the moment every tower crate is down (and in the collapse screenshot)
+  if (world.challenge && world.challenge.completed) {
+    ctx.save();
+    ctx.font = '900 46px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    ctx.strokeText('★ TOWER DOWN! ★', WORLD_W / 2, 130);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillText('★ TOWER DOWN! ★', WORLD_W / 2, 130);
+    ctx.restore();
+    ctx.textAlign = 'left';
+  }
+
   // drag preview for beam / rope / spring
   if (preview && preview.active) {
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';

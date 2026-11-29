@@ -28,6 +28,12 @@ export class WreckChallenge {
     return this.crates.length;
   }
 
+  // The wreck is complete: every registered crate knocked away. The
+  // renderer shows a banner on this, the demolition's visible payoff.
+  get completed() {
+    return this.total > 0 && this.down === this.total;
+  }
+
   update() {
     let down = 0;
     for (const c of this.crates) {

@@ -151,8 +151,10 @@ export class World {
 
   // A balloon floats: lighter than air, it rises and bobs on a slow sway
   // driven by world time, so its path is deterministic for a preset scene.
-  addBalloon(x, y, color = '#e63946') {
-    const p = this.addParticle(new Particle(x, y, { r: 18, kind: 'balloon', color, invMass: 0.5 }));
+  // `r` grows the envelope (24 in the v4 showcase and flight shots) so it
+  // reads in the sky at a glance.
+  addBalloon(x, y, color = '#e63946', r = 18) {
+    const p = this.addParticle(new Particle(x, y, { r, kind: 'balloon', color, invMass: 0.5 }));
     return p;
   }
 

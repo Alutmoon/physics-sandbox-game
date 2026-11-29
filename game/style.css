@@ -17,10 +17,10 @@ button:hover { background: #5a93b5; }
 button.active { background: #e63946; }
 #middle { flex: 1; display: flex; min-height: 0; }
 #toolbar {
-  width: 150px; background: #1b2631; padding: 10px 8px;
-  display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+  width: 150px; background: #1b2631; padding: 8px;
+  display: flex; flex-direction: column; gap: 5px; overflow-y: auto;
 }
-#toolbar button { text-align: left; padding: 9px 10px; background: #2a3a48; }
+#toolbar button { text-align: left; padding: 8px 10px; background: #2a3a48; }
 #toolbar button:hover { background: #38505f; }
 #toolbar button.active { background: #e63946; }
 .k {
@@ -41,10 +41,10 @@ button.active { background: #e63946; }
   padding: 4px 9px; border-radius: 5px; letter-spacing: 1px;
 }
 #demos {
-  width: 185px; background: #1b2631; padding: 12px;
-  display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+  width: 185px; background: #1b2631; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
 }
-#demos h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #ffd166; margin-top: 6px; }
+#demos h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #ffd166; margin-top: 2px; }
 #demos label { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 #demos input[type="range"] { width: 100%; }
 #demos select { padding: 5px; border-radius: 5px; background: #2a3a48; color: #fff; border: none; }

@@ -141,8 +141,12 @@ class Game {
     void mulberry32(seed);
     if (shot) {
       // Deterministic staged frame: build, run fixed steps, freeze.
+      // ?steps=N overrides the preset's step count (probing aid; the
+      // shipped screenshots use each preset's own count).
       this.shotMode = shot;
-      const steps = loadShot(this.world, shot);
+      const stepsOverride = Number(q.get('steps') || 0);
+      const presetSteps = loadShot(this.world, shot);
+      const steps = stepsOverride > 0 ? stepsOverride : presetSteps;
       for (let i = 0; i < steps; i++) this.world.step();
       this.paused = true;
       document.getElementById('shot-label').style.display = 'none';

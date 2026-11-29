@@ -57,11 +57,15 @@ are synthesized with WebAudio.
 Four staged renders of the game's own code (`shots.json` lists the
 `?shot=` preset behind each one):
 
-1. `1-showcase.jpg` — the whole yard at once: tower, wrecking ball,
-   cannon shelling it, rocket car, ring, balloons, sand dunes
-2. `2-collapse.jpg` — the 8-level tower mid-collapse, chained bombs at its base
-3. `3-flight.jpg` — the rocket car airborne off the ramp, threading the ring
-4. `4-build.jpg` — the rope bridge under load, cannon shelling across it
+1. `1-showcase.jpg` — the whole yard at once: tower standing with the
+   wrecking ball at its face, cannon shelling it, rocket car nose-up on
+   the ramp threading the ring, balloons, sand dunes
+2. `2-collapse.jpg` — the 8-level tower shattered by chained bombs at its
+   base, crates scattered, "TOWER DOWN!" banner up (down 17/17, booms 2)
+3. `3-flight.jpg` — the rocket car airborne off the ramp, threading the
+   ring (rings 1), flame trail behind it
+4. `4-build.jpg` — the rope bridge under load, five balls crossing its
+   deck, cannon shelling across it, ring over the mid-span
 
 ## Hand in
 
