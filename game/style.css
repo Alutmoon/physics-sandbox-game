@@ -1,0 +1,55 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #101820; color: #f1faee; font-family: "Segoe UI", system-ui, sans-serif; }
+#app { display: flex; flex-direction: column; height: 100vh; min-width: 1100px; }
+#topbar {
+  display: flex; align-items: center; gap: 18px;
+  background: #1d3557; padding: 8px 14px; border-bottom: 3px solid #e63946;
+}
+.brand { font-size: 22px; font-weight: 900; letter-spacing: 2px; color: #ffd166; }
+.brand span { font-size: 13px; font-weight: 400; letter-spacing: 1px; color: #a8dadc; text-transform: uppercase; }
+.stats { display: flex; gap: 14px; font-size: 13px; color: #a8dadc; font-variant-numeric: tabular-nums; }
+.controls { margin-left: auto; display: flex; gap: 8px; }
+button {
+  background: #457b9d; color: #fff; border: none; border-radius: 6px;
+  padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+button:hover { background: #5a93b5; }
+button.active { background: #e63946; }
+#middle { flex: 1; display: flex; min-height: 0; }
+#toolbar {
+  width: 150px; background: #1b2631; padding: 10px 8px;
+  display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+}
+#toolbar button { text-align: left; padding: 9px 10px; background: #2a3a48; }
+#toolbar button:hover { background: #38505f; }
+#toolbar button.active { background: #e63946; }
+.k {
+  display: inline-block; min-width: 18px; text-align: center;
+  background: rgba(0,0,0,0.35); border-radius: 4px; padding: 1px 4px;
+  font-size: 11px; margin-right: 6px;
+}
+#stage { flex: 1; position: relative; background: #0a0f14; display: flex; align-items: center; justify-content: center; }
+#game { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+#hint {
+  position: absolute; left: 12px; bottom: 10px;
+  background: rgba(0,0,0,0.55); color: #fff; font-size: 13px;
+  padding: 5px 10px; border-radius: 6px; pointer-events: none;
+}
+#shot-label {
+  position: absolute; right: 12px; top: 10px;
+  background: rgba(230,57,70,0.85); color: #fff; font-size: 12px; font-weight: 700;
+  padding: 4px 9px; border-radius: 5px; letter-spacing: 1px;
+}
+#demos {
+  width: 185px; background: #1b2631; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px; overflow-y: auto;
+}
+#demos h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #ffd166; margin-top: 6px; }
+#demos label { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+#demos input[type="range"] { width: 100%; }
+#demos select { padding: 5px; border-radius: 5px; background: #2a3a48; color: #fff; border: none; }
+.keys, .goal { font-size: 12.5px; line-height: 1.5; color: #c9d6df; }
+#bottombar {
+  background: #1d3557; color: #a8dadc; font-size: 12px;
+  padding: 6px 14px; text-align: center;
+}

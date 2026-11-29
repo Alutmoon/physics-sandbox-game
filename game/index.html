@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crashyard — Physics Sandbox</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">CRASHYARD <span>physics sandbox</span></div>
+    <div class="stats">
+      <span id="stat-fps">— fps</span>
+      <span id="stat-parts">parts 0</span>
+      <span id="stat-broken">broken 0</span>
+      <span id="stat-booms">booms 0</span>
+      <span id="stat-time">0.0s</span>
+    </div>
+    <div class="controls">
+      <button id="btn-pause">Pause</button>
+      <button id="btn-step">Step</button>
+      <button id="btn-clear">Clear</button>
+      <button id="btn-sound">Sound: on</button>
+    </div>
+  </header>
+
+  <div id="middle">
+    <aside id="toolbar" aria-label="Build tools"></aside>
+    <div id="stage">
+      <canvas id="game" width="1280" height="720"></canvas>
+      <div id="shot-label" style="display:none"></div>
+      <div id="hint">drag to place a wooden beam</div>
+    </div>
+    <aside id="demos">
+      <h2>Demo scenes</h2>
+      <button id="btn-tower">Tower + Wrecking Ball <span class="k">D</span></button>
+      <button id="btn-car">Rocket Car + Ramp <span class="k">V</span></button>
+      <button id="btn-bridge">Rope Bridge <span class="k">B</span></button>
+      <h2>World</h2>
+      <label>Gravity <span id="gravity-val">1.0x</span>
+        <input id="gravity" type="range" min="0" max="2" step="0.1" value="1">
+      </label>
+      <label>Wind <span id="wind-val">0</span>
+        <input id="wind" type="range" min="-300" max="300" step="10" value="0">
+      </label>
+      <label>Speed
+        <select id="speed">
+          <option value="0.5">0.5x slow</option>
+          <option value="1" selected>1x</option>
+          <option value="2">2x fast</option>
+        </select>
+      </label>
+      <h2>Keys</h2>
+      <p class="keys">1–0 tools · Space pause · S step · C clear<br>D tower · V car · B bridge</p>
+      <h2>Goal</h2>
+      <p class="goal">Build it, break it, launch it. Beams snap, ropes stretch, bombs go boom — what survives is your engineering.</p>
+    </aside>
+  </div>
+
+  <footer id="bottombar">
+    <span>Crashyard — an original physics sandbox. No network, no assets: every pixel is drawn in code.</span>
+  </footer>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
