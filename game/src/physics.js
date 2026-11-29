@@ -1,6 +1,7 @@
 // Crashyard — a small original 2D physics engine: verlet particles, distance
 // constraints, circle collision, breakable beams/ropes, thrusters and bombs.
 // Written for this game; no physics library is used.
+import { Sand } from './sand.js';
 
 export const WORLD_W = 1280;
 export const WORLD_H = 720;
@@ -57,6 +58,15 @@ export class World {
     this.time = 0;
     this.bombs = []; // { p, fuse }
     this.thrusters = []; // { p, angle, on }
+    this.sand = new Sand();
+    this.challenge = null; // WreckChallenge, wired by the game (goals.js)
+    this._occ = new Uint8Array(80 * 45); // coarse occupancy grid, 16 px cells
+  }
+
+  // The demo scenes call this for every tower crate: it feeds the wreck
+  // challenge, so the HUD can score how much of the tower is down.
+  noteChallengeBox(pts) {
+    if (this.challenge) this.challenge.register(pts);
   }
 
   clear() {
@@ -68,9 +78,11 @@ export class World {
     this.shockwaves = [];
     this.bombs = [];
     this.thrusters = [];
+    this.sand.clear();
     this.broken = 0;
     this.explosions = 0;
     this.time = 0;
+    if (this.challenge) this.challenge.reset();
   }
 
   addParticle(p) {
@@ -87,12 +99,15 @@ export class World {
   addBeam(x1, y1, x2, y2, material = 'wood') {
     const len = Math.hypot(x2 - x1, y2 - y1);
     if (len < 24) return null;
-    const mat = material === 'metal'
-      ? { color: '#9aa7b5', breakStrain: 0.9, stiffness: 1 }
-      : { color: '#c98f4e', breakStrain: 0.32, stiffness: 0.9 };
+    const mats = {
+      metal: { color: '#9aa7b5', breakStrain: 0.9, stiffness: 1, type: 'beam' },
+      spring: { color: '#7b61a8', breakStrain: 2.2, stiffness: 0.25, type: 'spring' },
+      wood: { color: '#c98f4e', breakStrain: 0.32, stiffness: 0.9, type: 'beam' },
+    };
+    const mat = mats[material] || mats.wood;
     const a = this.addParticle(new Particle(x1, y1, { r: 5, kind: 'point', color: mat.color }));
     const b = this.addParticle(new Particle(x2, y2, { r: 5, kind: 'point', color: mat.color }));
-    this.addConstraint(new Constraint(a, b, { ...mat, type: 'beam' }));
+    this.addConstraint(new Constraint(a, b, { ...mat }));
     return { a, b };
   }
 
@@ -126,6 +141,13 @@ export class World {
 
   addBall(x, y, r = 16, color = '#e4572e') {
     return this.addParticle(new Particle(x, y, { r, kind: 'ball', color, invMass: 1 }));
+  }
+
+  // A balloon floats: lighter than air, it rises and bobs on a slow sway
+  // driven by world time, so its path is deterministic for a preset scene.
+  addBalloon(x, y, color = '#e63946') {
+    const p = this.addParticle(new Particle(x, y, { r: 18, kind: 'balloon', color, invMass: 0.5 }));
+    return p;
   }
 
   addBox(x, y, w = 46, h = 46, color = '#4e9a51', breakStrain = 0.5) {
@@ -199,6 +221,11 @@ export class World {
     const h = dt / 2;
     this._substep(h);
     this._substep(h);
+    // sand settles once per frame, resting on the floor, on static beams
+    // and on the verlet parts (via the coarse occupancy grid).
+    this._buildOccupancy();
+    this.sand.step(this._occ, 80, 16);
+    if (this.challenge) this.challenge.update();
     // bombs tick once per frame
     for (const b of this.bombs) {
       if (b.p.dead) continue;
@@ -229,6 +256,36 @@ export class World {
     this.time += dt;
   }
 
+  // Mark the 16 px cells that hold a verlet part or a static beam, so the
+  // sand automaton can rest grains on them. Rebuilt every step; cheap.
+  _buildOccupancy() {
+    const occ = this._occ;
+    occ.fill(0);
+    const mark = (x, y) => {
+      const cx = Math.floor(x / 16);
+      const cy = Math.floor(y / 16);
+      if (cx >= 0 && cy >= 0 && cx < 80 && cy < 45) occ[cy * 80 + cx] = 1;
+    };
+    for (const p of this.particles) {
+      if (p.dead) continue;
+      mark(p.x, p.y);
+      if (p.r > 10) {
+        mark(p.x - p.r, p.y);
+        mark(p.x + p.r, p.y);
+        mark(p.x, p.y - p.r);
+        mark(p.x, p.y + p.r);
+      }
+    }
+    for (const c of this.constraints) {
+      if (c.dead || c.type !== 'beam' || !c.a.fixed || !c.b.fixed) continue;
+      const len = Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
+      const n = Math.max(1, Math.ceil(len / 8));
+      for (let i = 0; i <= n; i++) {
+        mark(c.a.x + ((c.b.x - c.a.x) * i) / n, c.a.y + ((c.b.y - c.a.y) * i) / n);
+      }
+    }
+  }
+
   _substep(dt) {
     const g = GRAVITY * this.gravityScale;
     const damp = 0.998;
@@ -238,6 +295,14 @@ export class World {
       const vy = (p.y - p.py) * damp;
       p.px = p.x;
       p.py = p.y;
+      // balloons are lighter than air: they rise instead of falling, with
+      // a slow deterministic sway from world time and their own id.
+      if (p.kind === 'balloon') {
+        const sway = Math.sin(this.time * 1.4 + p.id * 1.7) * 26;
+        p.x += vx + sway * dt * dt;
+        p.y += vy - 300 * dt * dt;
+        continue;
+      }
       p.x += vx + this.wind * dt * dt;
       p.y += vy + g * dt * dt;
     }
@@ -305,6 +370,8 @@ export class World {
       if (p.x - p.r < 0) { p.x = p.r; p.px = p.x + (p.x - p.px) * -0.3; }
       if (p.x + p.r > WORLD_W) { p.x = WORLD_W - p.r; p.px = p.x + (p.x - p.px) * -0.3; }
       if (p.y - p.r < 0) { p.y = p.r; p.py = p.y; }
+      // balloons hover below the top edge instead of plastering to it
+      if (p.kind === 'balloon' && p.y < 76) { p.y = 76; p.py = p.y; }
       p.angle += p.spin;
       p.spin *= 0.98;
     }
@@ -396,6 +463,7 @@ export class World {
     const R = 190;
     this.explosions += 1;
     this.shockwaves.push({ x, y, life: 1, max: 1, r: R });
+    this.sand.blast(x, y, R * 0.85); // bombs carve a crater in the sand
     for (const p of this.particles) {
       if (p.fixed || p.dead) continue;
       const dx = p.x - x;
@@ -425,6 +493,7 @@ export class World {
 
   removeNear(x, y, radius = 26) {
     let removed = 0;
+    this.sand.blast(x, y, radius);
     for (const p of this.particles) {
       if (p.fixed) continue;
       if (Math.hypot(p.x - x, p.y - y) < radius) {

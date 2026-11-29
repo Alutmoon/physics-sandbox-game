@@ -1,14 +1,17 @@
-// Crashyard — mouse + keyboard input: tool selection, drag-to-place beams and
-// ropes, click-to-spawn parts, grab, pin and erase.
+// Crashyard — mouse + keyboard input: tool selection, drag-to-place beams,
+// ropes and springs, click-to-spawn parts, sand pouring, grab, pin, erase.
 export const TOOLS = [
   { id: 'beam-wood', label: 'Wood Beam', key: '1', hint: 'drag to place a wooden beam' },
   { id: 'beam-metal', label: 'Metal Beam', key: '2', hint: 'drag to place a steel beam' },
   { id: 'rope', label: 'Rope', key: '3', hint: 'drag to string a rope' },
+  { id: 'spring', label: 'Spring', key: 'H', hint: 'drag to place an elastic spring' },
   { id: 'ball', label: 'Ball', key: '4', hint: 'click to drop a bouncy ball' },
   { id: 'box', label: 'Crate', key: '5', hint: 'click to drop a crate' },
   { id: 'wheel', label: 'Wheel', key: '6', hint: 'click to drop a wheel' },
+  { id: 'balloon', label: 'Balloon', key: 'G', hint: 'click to release a balloon — it floats up' },
   { id: 'thruster', label: 'Thruster', key: '7', hint: 'click to place a rocket thruster' },
   { id: 'bomb', label: 'Bomb', key: '8', hint: 'click to plant a bomb (1.5s fuse)' },
+  { id: 'sand', label: 'Sand', key: 'A', hint: 'drag to pour falling sand — it piles up' },
   { id: 'grab', label: 'Grab', key: '9', hint: 'drag parts around' },
   { id: 'pin', label: 'Pin', key: '0', hint: 'click a part to pin it in place' },
   { id: 'erase', label: 'Erase', key: 'E', hint: 'click or drag to delete parts' },
@@ -27,6 +30,7 @@ export class Input {
     this.grabbed = null;
     this.preview = null;
     this.erasing = false;
+    this.pouring = false;
 
     canvas.addEventListener('mousedown', (e) => this.onDown(e));
     canvas.addEventListener('mousemove', (e) => this.onMove(e));
@@ -53,6 +57,7 @@ export class Input {
       case 'beam-wood':
       case 'beam-metal':
       case 'rope':
+      case 'spring':
         this.preview = { active: true, x1: x, y1: y, x2: x, y2: y };
         break;
       case 'ball':
@@ -67,6 +72,10 @@ export class Input {
         world.addWheel(x, y, 22);
         this.game.sfx.place();
         break;
+      case 'balloon':
+        world.addBalloon(x, y, this.game.nextColor());
+        this.game.sfx.place();
+        break;
       case 'thruster':
         world.addThruster(x, y, -Math.PI / 2);
         this.game.sfx.place();
@@ -74,6 +83,10 @@ export class Input {
       case 'bomb':
         world.addBomb(x, y);
         this.game.sfx.place();
+        break;
+      case 'sand':
+        this.pouring = true;
+        world.sand.pour(x, y, 16);
         break;
       case 'grab':
         this.grabbed = world.nearestParticle(x, y, 40);
@@ -105,6 +118,10 @@ export class Input {
       this.preview.y2 = y;
       return;
     }
+    if (this.tool === 'sand' && this.pouring) {
+      this.game.world.sand.pour(x, y, 16);
+      return;
+    }
     if (this.tool === 'erase' && this.erasing) {
       this.game.world.removeNear(x, y, 30);
       return;
@@ -129,11 +146,13 @@ export class Input {
       if (this.tool === 'beam-wood') world.addBeam(x1, y1, x, y, 'wood');
       else if (this.tool === 'beam-metal') world.addBeam(x1, y1, x, y, 'metal');
       else if (this.tool === 'rope') world.addRope(x1, y1, x, y);
+      else if (this.tool === 'spring') world.addBeam(x1, y1, x, y, 'spring');
       this.game.sfx.place();
       this.preview = null;
     }
     this.grabbed = null;
     this.erasing = false;
+    this.pouring = false;
   }
 
   onKey(e) {
@@ -167,6 +186,10 @@ export class Input {
       case 'b':
       case 'B':
         this.game.demoBridge();
+        break;
+      case 'n':
+      case 'N':
+        this.game.demoShowcase();
         break;
       default:
         break;

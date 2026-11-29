@@ -4,17 +4,22 @@
 import { Constraint } from './physics.js';
 
 // A stack of crates joined by breakable mortar joints: it stands on its own
-// until something smashes it, then the joints snap level by level.
-export function buildStack(world, cx) {
-  const levels = [];
-  for (let level = 0; level < 4; level++) {
-    // Levels sit exactly on each other (46 px spacing = box height): the
+// until something smashes it, then the joints snap level by level. Every
+// crate registers with the wreck challenge, so the HUD scores the demolition.
+export function buildStack(world, cx, levels = 6, size = 54) {
+  const all = [];
+  const prev = [];
+  for (let level = 0; level < levels; level++) {
+    // Levels sit exactly on each other (size px spacing = box height): the
     // stack starts in contact, so nothing falls, rocks or sheds joints.
-    const y = 649 - level * 46;
-    const w = 150 - level * 22;
-    const left = world.addBox(cx - w / 2, y, 46, 46, level % 2 ? '#4e9a51' : '#e07a5f');
-    const right = world.addBox(cx + w / 2, y, 46, 46, level % 2 ? '#e07a5f' : '#4e9a51');
-    world.addBeam(cx - w / 2 - 20, y - 26, cx + w / 2 + 20, y - 26, 'wood');
+    const y = 649 - level * size;
+    const w = 190 - level * 26;
+    const left = world.addBox(cx - w / 2, y, size, size, level % 2 ? '#4e9a51' : '#e07a5f');
+    const right = world.addBox(cx + w / 2, y, size, size, level % 2 ? '#e07a5f' : '#4e9a51');
+    world.noteChallengeBox(left);
+    world.noteChallengeBox(right);
+    all.push(left, right);
+    world.addBeam(cx - w / 2 - 24, y - size / 2, cx + w / 2 + 24, y - size / 2, 'wood');
     // mortar: tie the two crates of this level together
     const joint = (a, b) => world.addConstraint(new Constraint(a, b, {
       stiffness: 1, breakStrain: 0.45, type: 'rod', color: '#d8c690',
@@ -23,30 +28,32 @@ export function buildStack(world, cx) {
     joint(left[2], right[3]);
     // mortar: tie this level to the one below
     if (level > 0) {
-      const below = levels[level - 1];
+      const below = prev[level - 1];
       joint(below.left[0], left[3]);
       joint(below.left[1], left[2]);
       joint(below.right[0], right[3]);
       joint(below.right[1], right[2]);
     }
-    levels.push({ left, right });
+    prev.push({ left, right });
   }
-  world.addBox(cx, 649 - 4 * 46, 40, 40, '#f4d35e');
-  return levels;
+  const top = world.addBox(cx, 649 - levels * size, 44, 44, '#f4d35e');
+  world.noteChallengeBox(top);
+  all.push(top);
+  return all;
 }
 
 // A wooden tower with a wrecking ball hanging from a crane rope.
 // `shove` is the ball's initial sideways speed (px/step): gentle sway for a
 // calm scene, a hard swing for a demolition shot.
-export function buildTower(world, shove = 6) {
-  buildStack(world, 660);
+export function buildTower(world, shove = 6, cx = 640) {
+  buildStack(world, cx);
   // crane arm + wrecking ball on a long rope. The ball starts pulled back
   // just a little, so it swings into the tower's face at the bottom of a
   // small arc — a thump, not a launch over the top.
-  world.addStaticBeam(400, 120, 700, 120, '#8d99ae');
-  const ropePts = world.addRope(560, 120, 470, 455, 2.0);
+  world.addStaticBeam(cx - 240, 110, cx + 60, 110, '#8d99ae');
+  const ropePts = world.addRope(cx - 80, 110, cx - 170, 455, 2.0);
   const end = ropePts[ropePts.length - 1];
-  const ball = world.addBall(470, 455, 30, '#2b2d42');
+  const ball = world.addBall(cx - 170, 455, 30, '#2b2d42');
   ball.invMass = 0.6; // heavy wrecking ball: it shoves crates aside on impact
   world.addConstraint(new Constraint(end, ball, { rest: 2, stiffness: 1, breakStrain: Infinity, type: 'rod', color: '#2b2d42' }));
   ball.px = ball.x - shove;
@@ -54,14 +61,14 @@ export function buildTower(world, shove = 6) {
 }
 
 // A rocket car: chassis beams, two wheels, a rear thruster, and a ramp.
-export function buildCar(world) {
+export function buildCar(world, carX = 300, rampX = 820) {
   const mark = world.particles.length;
-  // ramp: a gentle launch wedge on the right (shallow enough to climb)
-  world.addStaticBeam(820, 668, 1060, 580, '#8d99ae');
-  world.addStaticBeam(1060, 580, 1060, 668, '#8d99ae');
-  world.addStaticBeam(1060, 668, 1180, 668, '#8d99ae');
+  // ramp: a gentle launch wedge on the right (shallow enough to climb).
+  // No wall at the crest: the car launches off the end and flies.
+  world.addStaticBeam(rampX, 668, rampX + 240, 580, '#8d99ae');
+  world.addStaticBeam(rampX + 240, 668, rampX + 360, 668, '#8d99ae');
   // chassis
-  const cx = 300;
+  const cx = carX;
   const cy = 600;
   const fl = world.addBeam(cx - 55, cy, cx + 55, cy, 'metal');
   world.addBeam(cx - 30, cy, cx - 10, cy - 34, 'metal');
@@ -79,8 +86,8 @@ export function buildCar(world) {
   world.addConstraint(new Constraint(cargo[3], fl.a, { stiffness: 1, breakStrain: 1.0, type: 'rod', color: '#f4d35e' }));
   world.addConstraint(new Constraint(cargo[2], fl.b, { stiffness: 1, breakStrain: 1.0, type: 'rod', color: '#f4d35e' }));
   // a few balls to scatter on the ramp landing zone
-  world.addBall(1120, 640, 14, '#e4572e');
-  world.addBall(1150, 620, 14, '#4e9a51');
+  world.addBall(rampX + 300, 640, 14, '#e4572e');
+  world.addBall(rampX + 330, 620, 14, '#4e9a51');
   // rolling start: the whole car already moves right
   for (let i = mark; i < world.particles.length; i++) {
     const p = world.particles[i];
@@ -90,12 +97,16 @@ export function buildCar(world) {
 }
 
 // A rope bridge between two wooden towers, with balls rolling across it.
+// The rope ends are pinned to the tower tops, so the deck hangs from them
+// instead of dragging the towers down.
 export function buildBridge(world) {
-  buildStack(world, 300);
-  buildStack(world, 980);
-  // bridge deck: a strong rope from tower to tower with plank beads hung
-  // from two corners each, so the planks stay level under load
-  const ropePts = world.addRope(300, 430, 980, 430, 1.2);
+  buildStack(world, 300, 4, 46);
+  buildStack(world, 980, 4, 46);
+  // bridge deck: a strong rope from tower top to tower top with plank beads
+  // hung from two corners each, so the planks stay level under load
+  const ropePts = world.addRope(300, 465, 980, 465, 1.2);
+  world.pinTo(ropePts[0], 300, 465);
+  world.pinTo(ropePts[ropePts.length - 1], 980, 465);
   for (let i = 2; i < ropePts.length - 1; i += 2) {
     const p = ropePts[i];
     const plank = world.addBox(p.x, p.y + 18, 30, 10, '#c98f4e', 2.0);
@@ -106,10 +117,37 @@ export function buildBridge(world) {
   world.addBall(430, 405, 12, '#e4572e');
   world.addBall(520, 402, 12, '#457b9d');
   world.addBall(610, 404, 12, '#f4d35e');
-  // a bomb under the middle span for the player to light (long fuse here,
-  // so the shot catches it armed, not already blown)
+  world.addBall(700, 402, 12, '#7b61a8');
+  world.addBall(790, 404, 12, '#e07a5f');
+  // a sand dune under the middle span, and a bomb to light (long fuse
+  // here, so the shot catches it armed, not already blown)
+  world.sand.pour(640, 640, 64);
+  world.sand.pour(300, 660, 40);
+  world.sand.pour(980, 660, 40);
   const bomb = world.addBomb(640, 640);
   bomb.fuse = 300;
+  return {};
+}
+
+// The showcase yard: everything at once — the big tower and its wrecking
+// ball, the rocket car on its ramp, balloons rising through the sky and
+// sand dunes on the ground. This is the cover shot and the fresh-load scene.
+export function buildShowcase(world) {
+  buildTower(world, 7, 420);
+  buildCar(world, 700, 940);
+  // balloons at staggered heights, so the sky fills at different levels
+  world.addBalloon(180, 600, '#e63946');
+  world.addBalloon(700, 450, '#457b9d');
+  world.addBalloon(1080, 300, '#f4d35e');
+  world.addBalloon(880, 560, '#4e9a51');
+  // sand dunes under the tower and the landing zone
+  world.sand.pour(420, 650, 78);
+  world.sand.pour(1150, 655, 55);
+  world.sand.pour(120, 660, 42);
+  // loose balls to scatter when the tower comes down
+  world.addBall(180, 200, 16, '#e4572e');
+  world.addBall(240, 120, 16, '#457b9d');
+  world.addBox(150, 620, 46, 46, '#4e9a51');
   return {};
 }
 
@@ -118,27 +156,32 @@ export function buildBridge(world) {
 export function loadShot(world, name) {
   world.clear();
   switch (name) {
-    case '1-start': // tower standing, ball swaying, parts in motion
-      buildTower(world, 6);
-      world.addBall(180, 200, 16, '#e4572e');
-      world.addBall(240, 120, 16, '#457b9d');
-      world.addBox(150, 620, 46, 46, '#4e9a51');
-      return 90;
+    case '1-showcase': // the whole yard at once: tower, ball, car, balloons, sand
+      buildShowcase(world);
+      return 80;
     case '2-collapse': // wrecking ball swinging in, bomb blowing the base
       buildTower(world, 10);
+      world.sand.pour(950, 655, 60);
+      world.sand.pour(180, 660, 45);
+      world.addBalloon(240, 500, '#e63946');
+      world.addBalloon(1040, 380, '#457b9d');
       {
         const bomb = world.addBomb(600, 640);
         bomb.fuse = 120; // blows at ~2 s, the tower comes down after
       }
-      return 150;
+      return 175;
     case '3-flight': // rocket car airborne off the ramp, thruster burning
       buildCar(world);
-      return 65;
+      world.addBalloon(200, 420, '#f4d35e');
+      world.addBalloon(1150, 300, '#e63946');
+      world.sand.pour(1150, 655, 55);
+      return 105;
     case '4-build': // rope bridge under load, bomb going off below
       buildBridge(world);
+      world.addBalloon(640, 300, '#7b61a8');
       return 120;
     default:
-      buildTower(world, 6);
-      return 60;
+      buildShowcase(world);
+      return 90;
   }
 }

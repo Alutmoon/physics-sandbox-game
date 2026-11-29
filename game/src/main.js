@@ -1,10 +1,11 @@
 // Crashyard — game bootstrap: loop, HUD wiring, demo buttons, deterministic
-// screenshot presets (?shot=1-start|2-collapse|3-flight|4-build&seed=1).
+// screenshot presets (?shot=1-showcase|2-collapse|3-flight|4-build&seed=1).
 import { World, WORLD_W, WORLD_H } from './physics.js';
 import { drawWorld } from './render.js';
 import { Input, TOOLS } from './input.js';
 import { Sfx } from './audio.js';
-import { buildTower, buildCar, buildBridge, loadShot } from './scenes.js';
+import { buildTower, buildCar, buildBridge, buildShowcase, loadShot } from './scenes.js';
+import { WreckChallenge } from './goals.js';
 import { mulberry32 } from './rng.js';
 
 const COLORS = ['#e4572e', '#457b9d', '#4e9a51', '#f4d35e', '#e07a5f', '#7b61a8'];
@@ -14,6 +15,7 @@ class Game {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
     this.world = new World();
+    this.world.challenge = new WreckChallenge();
     this.sfx = new Sfx();
     this.input = new Input(this.canvas, this);
     this.paused = false;
@@ -23,9 +25,6 @@ class Game {
     this.lastSnap = 0;
     this.lastExplosions = 0;
     this.lastBroken = 0;
-    this.fps = 0;
-    this.frames = 0;
-    this.fpsTime = performance.now();
     this.buildToolbar();
     this.buildHud();
     this.handleQuery();
@@ -71,6 +70,7 @@ class Game {
     $('btn-tower').addEventListener('click', () => this.demoTower());
     $('btn-car').addEventListener('click', () => this.demoCar());
     $('btn-bridge').addEventListener('click', () => this.demoBridge());
+    $('btn-showcase').addEventListener('click', () => this.demoShowcase());
     $('btn-sound').addEventListener('click', (e) => {
       this.sfx.enabled = !this.sfx.enabled;
       e.target.textContent = this.sfx.enabled ? 'Sound: on' : 'Sound: off';
@@ -126,6 +126,13 @@ class Game {
     document.getElementById('btn-pause').textContent = 'Pause';
   }
 
+  demoShowcase() {
+    this.world.clear();
+    buildShowcase(this.world);
+    this.paused = false;
+    document.getElementById('btn-pause').textContent = 'Pause';
+  }
+
   handleQuery() {
     const q = new URLSearchParams(window.location.search);
     const shot = q.get('shot');
@@ -139,19 +146,23 @@ class Game {
       this.paused = true;
       document.getElementById('shot-label').style.display = 'none';
     } else {
-      // Fresh yard: a tower to knock down and a car to drive.
-      buildTower(this.world);
-      buildCar(this.world);
+      // Fresh yard: the whole showcase — tower, wrecking ball, rocket car,
+      // balloons and sand dunes, already in motion.
+      buildShowcase(this.world);
     }
     this.updateHud();
   }
 
   updateHud() {
     const s = this.world.stats;
+    const ch = this.world.challenge;
     document.getElementById('stat-parts').textContent = `parts ${s.particles}`;
     document.getElementById('stat-broken').textContent = `broken ${s.broken}`;
     document.getElementById('stat-booms').textContent = `booms ${s.explosions}`;
     document.getElementById('stat-time').textContent = `${s.time.toFixed(1)}s`;
+    document.getElementById('stat-down').textContent = ch && ch.total > 0
+      ? `down ${ch.down}/${ch.total}`
+      : 'down —';
   }
 
   frame(now) {
@@ -172,14 +183,7 @@ class Game {
       }
     }
     drawWorld(this.ctx, this.world, this.input.preview);
-    this.frames += 1;
-    if (now - this.fpsTime >= 1000) {
-      this.fps = this.frames;
-      this.frames = 0;
-      this.fpsTime = now;
-      document.getElementById('stat-fps').textContent = `${this.fps} fps`;
-      this.updateHud();
-    }
+    this.updateHud();
     requestAnimationFrame((t) => this.frame(t));
   }
 

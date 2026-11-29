@@ -1,6 +1,25 @@
-// Crashyard — canvas rendering. Draws the world, the toolbar preview line,
-// particles, constraints, flames, sparks and shockwaves.
+// Crashyard — canvas rendering. Draws the sky, clouds and sun, the sand,
+// the world, the toolbar preview line, particles, constraints, flames,
+// sparks and shockwaves.
 import { WORLD_W, WORLD_H, FLOOR_Y } from './physics.js';
+
+// Clouds drift slowly with world time (frozen in a paused screenshot
+// preset, so the frame is deterministic).
+const CLOUDS = [
+  { x: 180, y: 110, s: 1.0, v: 6 },
+  { x: 560, y: 70, s: 0.7, v: 9 },
+  { x: 900, y: 130, s: 1.2, v: 5 },
+  { x: 1150, y: 60, s: 0.6, v: 11 },
+];
+
+function drawCloud(ctx, x, y, s) {
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 52 * s, 20 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x - 30 * s, y + 6 * s, 30 * s, 14 * s, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 32 * s, y + 6 * s, 34 * s, 15 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
 
 export function drawWorld(ctx, world, preview) {
   // sky
@@ -11,7 +30,21 @@ export function drawWorld(ctx, world, preview) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-  // distant hills + sun
+  // drifting clouds + sun
+  for (const c of CLOUDS) {
+    const cx = ((c.x + world.time * c.v) % (WORLD_W + 240)) - 120;
+    drawCloud(ctx, cx, c.y, c.s);
+  }
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.arc(1120, 110, 42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 209, 102, 0.25)';
+  ctx.beginPath();
+  ctx.arc(1120, 110, 64, 0, Math.PI * 2);
+  ctx.fill();
+
+  // distant hills
   ctx.fillStyle = '#2a4d69';
   ctx.beginPath();
   ctx.moveTo(0, 560);
@@ -22,14 +55,6 @@ export function drawWorld(ctx, world, preview) {
   ctx.lineTo(0, FLOOR_Y);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#ffd166';
-  ctx.beginPath();
-  ctx.arc(1120, 110, 42, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255, 209, 102, 0.25)';
-  ctx.beginPath();
-  ctx.arc(1120, 110, 64, 0, Math.PI * 2);
-  ctx.fill();
 
   // ground
   ctx.fillStyle = '#5a3d2b';
@@ -38,6 +63,9 @@ export function drawWorld(ctx, world, preview) {
   ctx.fillRect(0, FLOOR_Y, WORLD_W, 10);
   ctx.fillStyle = 'rgba(0,0,0,0.15)';
   for (let x = 0; x < WORLD_W; x += 46) ctx.fillRect(x, FLOOR_Y + 18, 22, 4);
+
+  // falling sand, piled on the ground and on the structures
+  world.sand.draw(ctx);
 
   // boxes as filled quads (drawn under the beams, over the background).
   // A box whose corners have been blown far apart is destroyed: skip its
@@ -65,32 +93,58 @@ export function drawWorld(ctx, world, preview) {
     ctx.stroke();
   }
 
-  // constraints (ropes and beams) under the particles
+  // constraints (ropes, beams, springs) under the particles
   for (const c of world.constraints) {
     if (c.dead) continue;
     ctx.strokeStyle = c.color;
     ctx.lineCap = 'round';
     if (c.type === 'rope') {
       ctx.lineWidth = 2.5;
-    } else if (c.type === 'pin') {
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-    } else {
-      ctx.lineWidth = c.type === 'rod' ? 5 : 8;
-    }
-    ctx.beginPath();
-    ctx.moveTo(c.a.x, c.a.y);
-    ctx.lineTo(c.b.x, c.b.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // beam grain
-    if (c.type === 'beam') {
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(c.a.x, c.a.y);
       ctx.lineTo(c.b.x, c.b.y);
       ctx.stroke();
+    } else if (c.type === 'pin') {
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(c.a.x, c.a.y);
+      ctx.lineTo(c.b.x, c.b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (c.type === 'spring') {
+      // elastic coil: a zigzag between the two ends
+      const dx = c.b.x - c.a.x;
+      const dy = c.b.y - c.a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const coils = 7;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(c.a.x, c.a.y);
+      for (let i = 1; i < coils; i++) {
+        const t = i / coils;
+        const off = (i % 2 === 0 ? 1 : -1) * 7;
+        ctx.lineTo(c.a.x + dx * t + nx * off, c.a.y + dy * t + ny * off);
+      }
+      ctx.lineTo(c.b.x, c.b.y);
+      ctx.stroke();
+    } else {
+      ctx.lineWidth = c.type === 'rod' ? 5 : 8;
+      ctx.beginPath();
+      ctx.moveTo(c.a.x, c.a.y);
+      ctx.lineTo(c.b.x, c.b.y);
+      ctx.stroke();
+      // beam grain
+      if (c.type === 'beam') {
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(c.a.x, c.a.y);
+        ctx.lineTo(c.b.x, c.b.y);
+        ctx.stroke();
+      }
     }
   }
 
@@ -105,6 +159,24 @@ export function drawWorld(ctx, world, preview) {
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
+      ctx.stroke();
+      continue;
+    }
+    if (p.kind === 'balloon') {
+      // envelope + string: it reads at a glance, even shrunk
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.r, p.r * 1.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(p.x - p.r * 0.3, p.y - p.r * 0.4, p.r * 0.3, p.r * 0.45, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y + p.r * 1.1);
+      ctx.quadraticCurveTo(p.x + 8, p.y + p.r * 1.7, p.x - 2, p.y + p.r * 2.1);
       ctx.stroke();
       continue;
     }
@@ -206,7 +278,7 @@ export function drawWorld(ctx, world, preview) {
     ctx.stroke();
   }
 
-  // drag preview for beam / rope
+  // drag preview for beam / rope / spring
   if (preview && preview.active) {
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
     ctx.lineWidth = 3;
