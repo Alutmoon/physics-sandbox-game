@@ -5,7 +5,7 @@ import { drawWorld } from './render.js';
 import { Input, TOOLS } from './input.js';
 import { Sfx } from './audio.js';
 import { buildTower, buildCar, buildBridge, buildShowcase, loadShot } from './scenes.js';
-import { WreckChallenge } from './goals.js';
+import { WreckChallenge, RingChallenge } from './goals.js';
 import { mulberry32 } from './rng.js';
 
 const COLORS = ['#e4572e', '#457b9d', '#4e9a51', '#f4d35e', '#e07a5f', '#7b61a8'];
@@ -16,6 +16,7 @@ class Game {
     this.ctx = this.canvas.getContext('2d');
     this.world = new World();
     this.world.challenge = new WreckChallenge();
+    this.world.ring = new RingChallenge();
     this.sfx = new Sfx();
     this.input = new Input(this.canvas, this);
     this.paused = false;
@@ -156,9 +157,11 @@ class Game {
   updateHud() {
     const s = this.world.stats;
     const ch = this.world.challenge;
+    const rg = this.world.ring;
     document.getElementById('stat-parts').textContent = `parts ${s.particles}`;
     document.getElementById('stat-broken').textContent = `broken ${s.broken}`;
     document.getElementById('stat-booms').textContent = `booms ${s.explosions}`;
+    document.getElementById('stat-rings').textContent = `rings ${rg ? rg.hits : 0}`;
     document.getElementById('stat-time').textContent = `${s.time.toFixed(1)}s`;
     document.getElementById('stat-down').textContent = ch && ch.total > 0
       ? `down ${ch.down}/${ch.total}`

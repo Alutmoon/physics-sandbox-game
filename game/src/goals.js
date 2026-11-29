@@ -53,3 +53,59 @@ export class WreckChallenge {
     this.down = down;
   }
 }
+
+// The ring challenge: a second goal beyond free play. A gold ring hangs in
+// the sky; any ball or wheel that flies through it scores, bursts sparks
+// and moves the ring to its next spot. The flight preset parks the ring on
+// the rocket car's launch arc, so the shot catches the car threading it.
+export class RingChallenge {
+  constructor() {
+    this._default = [
+      { x: 820, y: 360, r: 55 },
+      { x: 420, y: 300, r: 55 },
+      { x: 1060, y: 420, r: 55 },
+    ];
+    this.spots = this._default.slice();
+    this.idx = 0;
+    this.hits = 0;
+    this._inside = new Set();
+  }
+
+  get ring() {
+    return this.spots[this.idx];
+  }
+
+  reset() {
+    this.spots = this._default.slice();
+    this.idx = 0;
+    this.hits = 0;
+    this._inside.clear();
+  }
+
+  // A preset scene pins the ring where the action will be (one spot, so it
+  // stays put after a hit and keeps scoring there).
+  setSpots(spots) {
+    this.spots = spots;
+    this.idx = 0;
+    this._inside.clear();
+  }
+
+  update(world) {
+    const r = this.ring;
+    const now = new Set();
+    for (const p of world.particles) {
+      if (p.dead || (p.kind !== 'ball' && p.kind !== 'wheel')) continue;
+      if (Math.hypot(p.x - r.x, p.y - r.y) < r.r) {
+        now.add(p.id);
+        if (!this._inside.has(p.id)) {
+          this.hits += 1;
+          world.spawnSparks(r.x, r.y, '#ffd166', 20);
+          this.idx = (this.idx + 1) % this.spots.length;
+          this._inside.clear();
+          break;
+        }
+      }
+    }
+    this._inside = now;
+  }
+}

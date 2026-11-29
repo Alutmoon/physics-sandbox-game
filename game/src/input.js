@@ -11,6 +11,7 @@ export const TOOLS = [
   { id: 'balloon', label: 'Balloon', key: 'G', hint: 'click to release a balloon — it floats up' },
   { id: 'thruster', label: 'Thruster', key: '7', hint: 'click to place a rocket thruster' },
   { id: 'bomb', label: 'Bomb', key: '8', hint: 'click to plant a bomb (1.5s fuse)' },
+  { id: 'cannon', label: 'Cannon', key: 'F', hint: 'click to place a cannon — it fires balls at the tower' },
   { id: 'sand', label: 'Sand', key: 'A', hint: 'drag to pour falling sand — it piles up' },
   { id: 'grab', label: 'Grab', key: '9', hint: 'drag parts around' },
   { id: 'pin', label: 'Pin', key: '0', hint: 'click a part to pin it in place' },
@@ -82,6 +83,10 @@ export class Input {
         break;
       case 'bomb':
         world.addBomb(x, y);
+        this.game.sfx.place();
+        break;
+      case 'cannon':
+        world.addCannon(x, y, -0.9);
         this.game.sfx.place();
         break;
       case 'sand':

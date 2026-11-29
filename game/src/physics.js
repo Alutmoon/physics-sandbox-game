@@ -51,6 +51,8 @@ export class World {
     this.flames = []; // visual thruster/explosion particles, no physics
     this.sparks = [];
     this.shockwaves = [];
+    this.dust = []; // impact dust puffs, no physics
+    this.cannons = []; // { p, angle, timer } — fixed guns that fire balls
     this.gravityScale = 1;
     this.wind = 0; // px/s^2 horizontal
     this.broken = 0; // constraints snapped so far
@@ -60,6 +62,7 @@ export class World {
     this.thrusters = []; // { p, angle, on }
     this.sand = new Sand();
     this.challenge = null; // WreckChallenge, wired by the game (goals.js)
+    this.ring = null; // RingChallenge, wired by the game (goals.js)
     this._occ = new Uint8Array(80 * 45); // coarse occupancy grid, 16 px cells
   }
 
@@ -76,6 +79,8 @@ export class World {
     this.flames = [];
     this.sparks = [];
     this.shockwaves = [];
+    this.dust = [];
+    this.cannons = [];
     this.bombs = [];
     this.thrusters = [];
     this.sand.clear();
@@ -83,6 +88,7 @@ export class World {
     this.explosions = 0;
     this.time = 0;
     if (this.challenge) this.challenge.reset();
+    if (this.ring) this.ring.reset();
   }
 
   addParticle(p) {
@@ -196,11 +202,34 @@ export class World {
     return t;
   }
 
-  addBomb(x, y) {
-    const p = this.addParticle(new Particle(x, y, { r: 14, kind: 'bomb', color: '#22223b', invMass: 0.9 }));
+  // `fixed` wedges the bomb in place (a bomb tucked into a tower base):
+  // it cannot be knocked away before its fuse — or a chain blast — fires it.
+  addBomb(x, y, fixed = false) {
+    const p = this.addParticle(new Particle(x, y, { r: 14, fixed, kind: 'bomb', color: '#22223b', invMass: 0.9 }));
     const b = { p, fuse: 90 }; // 1.5 s at 60 Hz
     this.bombs.push(b);
     return b;
+  }
+
+  // A fixed gun that fires a ball every 2.5 s along `angle` (radians, 0 is
+  // right, negative is up). The first shot comes after ~1 s, so a demo
+  // scene shows the gun loaded and the shell just leaving the barrel.
+  addCannon(x, y, angle = -0.6) {
+    const p = this.addParticle(new Particle(x, y, { r: 14, fixed: true, kind: 'cannon', color: '#2b2d42' }));
+    p.angle = angle;
+    this.cannons.push({ p, angle, timer: 70 });
+    return p;
+  }
+
+  fireCannon(c) {
+    const a = c.angle;
+    const mx = c.p.x + Math.cos(a) * 38;
+    const my = c.p.y + Math.sin(a) * 38;
+    const sp = 5.2; // px per substep (~620 px/s): a real shell, not a lob
+    const b = this.addBall(mx, my, 13, '#e4572e');
+    b.px = mx - Math.cos(a) * sp;
+    b.py = my - Math.sin(a) * sp;
+    this.spawnSparks(mx, my, '#ffb703', 10);
   }
 
   addAnchor(x, y) {
@@ -226,11 +255,21 @@ export class World {
     this._buildOccupancy();
     this.sand.step(this._occ, 80, 16);
     if (this.challenge) this.challenge.update();
+    if (this.ring) this.ring.update(this);
     // bombs tick once per frame
     for (const b of this.bombs) {
       if (b.p.dead) continue;
       b.fuse -= 1;
       if (b.fuse <= 0) this.explode(b.p.x, b.p.y);
+    }
+    // cannons fire on their own timer
+    for (const c of this.cannons) {
+      if (c.p.dead) continue;
+      c.timer -= 1;
+      if (c.timer <= 0) {
+        c.timer = 150; // 2.5 s between shots
+        this.fireCannon(c);
+      }
     }
     // sweep dead
     if (this.constraints.some((c) => c.dead)) this.constraints = this.constraints.filter((c) => !c.dead);
@@ -253,6 +292,13 @@ export class World {
     this.sparks = this.sparks.filter((s) => s.life > 0);
     for (const w of this.shockwaves) w.life -= dt * 1.4;
     this.shockwaves = this.shockwaves.filter((w) => w.life > 0);
+    for (const d of this.dust) {
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vy -= 26 * dt; // dust puffs drift up and thin out
+      d.life -= dt;
+    }
+    this.dust = this.dust.filter((d) => d.life > 0);
     this.time += dt;
   }
 
@@ -362,6 +408,8 @@ export class World {
         const vy = p.y - p.py;
         p.y = FLOOR_Y - p.r;
         p.py = p.y + vy * 0.35; // restitution
+        // a hard landing kicks up dust: the impact reads on screen
+        if (vy > 5.5 && p.r >= 12) this.spawnDust(p.x, FLOOR_Y - p.r, Math.min(10, Math.round(vy)));
         // wheels roll: almost no floor friction; everything else grips
         const grip = p.kind === 'wheel' ? 0.02 : 0.12;
         p.px += (p.x - p.px) * grip;
@@ -459,11 +507,22 @@ export class World {
     }
   }
 
+  spawnDust(x, y, n = 8) {
+    for (let i = 0; i < n; i++) {
+      this.dust.push({
+        x: x + (Math.random() - 0.5) * 24, y: y - Math.random() * 6,
+        vx: (Math.random() - 0.5) * 36, vy: -14 - Math.random() * 22,
+        life: 0.9, max: 0.9, size: 5 + Math.random() * 7,
+      });
+    }
+  }
+
   explode(x, y) {
     const R = 190;
     this.explosions += 1;
     this.shockwaves.push({ x, y, life: 1, max: 1, r: R });
     this.sand.blast(x, y, R * 0.85); // bombs carve a crater in the sand
+    this.spawnDust(x, y - 10, 16);
     for (const p of this.particles) {
       if (p.fixed || p.dead) continue;
       const dx = p.x - x;
@@ -478,7 +537,7 @@ export class World {
     for (const c of this.constraints) {
       const mx = (c.a.x + c.b.x) / 2;
       const my = (c.a.y + c.b.y) / 2;
-      if (Math.hypot(mx - x, my - y) < R * 0.55) {
+      if (Math.hypot(mx - x, my - y) < R * 0.75) {
         c.dead = true;
         this.broken += 1;
       }
@@ -486,6 +545,11 @@ export class World {
     // the bomb particle itself is gone
     for (const b of this.bombs) {
       if (Math.hypot(b.p.x - x, b.p.y - y) < 4) b.p.dead = true;
+    }
+    // chain reaction: a blast lights the fuse of every bomb nearby, so a
+    // row of bombs goes off one after another instead of all at once
+    for (const b of this.bombs) {
+      if (!b.p.dead && b.fuse > 1 && Math.hypot(b.p.x - x, b.p.y - y) < R * 0.8) b.fuse = 1;
     }
     this.spawnSparks(x, y, '#ffb703', 26);
     this.spawnSparks(x, y, '#fb8500', 18);

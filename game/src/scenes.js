@@ -45,8 +45,8 @@ export function buildStack(world, cx, levels = 6, size = 54) {
 // A wooden tower with a wrecking ball hanging from a crane rope.
 // `shove` is the ball's initial sideways speed (px/step): gentle sway for a
 // calm scene, a hard swing for a demolition shot.
-export function buildTower(world, shove = 6, cx = 640) {
-  buildStack(world, cx);
+export function buildTower(world, shove = 6, cx = 640, levels = 6) {
+  buildStack(world, cx, levels);
   // crane arm + wrecking ball on a long rope. The ball starts pulled back
   // just a little, so it swings into the tower's face at the bottom of a
   // small arc — a thump, not a launch over the top.
@@ -130,11 +130,19 @@ export function buildBridge(world) {
 }
 
 // The showcase yard: everything at once — the big tower and its wrecking
-// ball, the rocket car on its ramp, balloons rising through the sky and
+// ball, a cannon shelling the tower, the rocket car on its ramp, the ring
+// hanging over the car's flight path, balloons rising through the sky and
 // sand dunes on the ground. This is the cover shot and the fresh-load scene.
 export function buildShowcase(world) {
   buildTower(world, 7, 420);
   buildCar(world, 700, 940);
+  // cannon on the left bank, aimed up at the tower's mid-levels: its first
+  // shell is in the air by the time the cover frame is taken
+  world.addCannon(140, 620, -0.9);
+  // a crate pyramid in the landing zone for the car to scatter
+  world.addBox(1130, 640, 46, 46, '#e07a5f');
+  world.addBox(1180, 640, 46, 46, '#4e9a51');
+  world.addBox(1155, 594, 46, 46, '#f4d35e');
   // balloons at staggered heights, so the sky fills at different levels
   world.addBalloon(180, 600, '#e63946');
   world.addBalloon(700, 450, '#457b9d');
@@ -145,8 +153,10 @@ export function buildShowcase(world) {
   world.sand.pour(1150, 655, 55);
   world.sand.pour(120, 660, 42);
   // loose balls to scatter when the tower comes down
-  world.addBall(180, 200, 16, '#e4572e');
-  world.addBall(240, 120, 16, '#457b9d');
+  // (kept off the cannon's side: a ball bouncing off the fixed gun used to
+  // roll into the tower's base and tip the whole stack before the shot)
+  world.addBall(1150, 200, 16, '#e4572e');
+  world.addBall(1210, 120, 16, '#457b9d');
   world.addBox(150, 620, 46, 46, '#4e9a51');
   return {};
 }
@@ -159,27 +169,35 @@ export function loadShot(world, name) {
     case '1-showcase': // the whole yard at once: tower, ball, car, balloons, sand
       buildShowcase(world);
       return 80;
-    case '2-collapse': // wrecking ball swinging in, bomb blowing the base
-      buildTower(world, 10);
+    case '2-collapse': // 8-level tower, wrecking ball swinging in, chained bombs at the base
+      buildTower(world, 12, 640, 8);
       world.sand.pour(950, 655, 60);
       world.sand.pour(180, 660, 45);
       world.addBalloon(240, 500, '#e63946');
       world.addBalloon(1040, 380, '#457b9d');
       {
+        // base bomb blows at ~2.3 s; its blast chains the second bomb, so
+        // the frame catches the tower mid-collapse in dust and shockwave
         const bomb = world.addBomb(600, 640);
-        bomb.fuse = 120; // blows at ~2 s, the tower comes down after
+        bomb.fuse = 140;
+        const chain = world.addBomb(745, 632, true);
+        chain.fuse = 999; // fixed in the base, lit by the first blast
       }
-      return 175;
-    case '3-flight': // rocket car airborne off the ramp, thruster burning
+      return 170;
+    case '3-flight': // rocket car airborne off the ramp, threading the ring
       buildCar(world);
       world.addBalloon(200, 420, '#f4d35e');
       world.addBalloon(1150, 300, '#e63946');
       world.sand.pour(1150, 655, 55);
-      return 105;
-    case '4-build': // rope bridge under load, bomb going off below
+      // ring parked on the car's launch arc (probed: wheels pass 1081,508
+      // and 1185,545 at step 80, thruster at 1058,533)
+      world.ring.setSpots([{ x: 1120, y: 525, r: 65 }]);
+      return 80;
+    case '4-build': // rope bridge under load, cannon shelling across it
       buildBridge(world);
       world.addBalloon(640, 300, '#7b61a8');
-      return 120;
+      world.addCannon(150, 620, -0.5);
+      return 150;
     default:
       buildShowcase(world);
       return 90;

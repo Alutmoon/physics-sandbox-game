@@ -64,6 +64,26 @@ export function drawWorld(ctx, world, preview) {
   ctx.fillStyle = 'rgba(0,0,0,0.15)';
   for (let x = 0; x < WORLD_W; x += 46) ctx.fillRect(x, FLOOR_Y + 18, 22, 4);
 
+  // the ring challenge target, hanging in the sky
+  if (world.ring) {
+    const r = world.ring.ring;
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r - 11, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RING', r.x, r.y - r.r - 8);
+    ctx.textAlign = 'left';
+  }
+
   // falling sand, piled on the ground and on the structures
   world.sand.draw(ctx);
 
@@ -180,6 +200,28 @@ export function drawWorld(ctx, world, preview) {
       ctx.stroke();
       continue;
     }
+    if (p.kind === 'cannon') {
+      // fixed gun: round base, then a barrel aimed along its angle
+      ctx.fillStyle = '#2b2d42';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y + 4, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e63946';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y + 4, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.angle);
+      ctx.fillStyle = '#2b2d42';
+      ctx.fillRect(0, -9, 38, 18);
+      ctx.fillStyle = '#e63946';
+      ctx.beginPath();
+      ctx.arc(36, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
     if (p.kind === 'ball' || p.kind === 'wheel' || p.kind === 'bomb' || p.kind === 'thruster') {
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -252,6 +294,14 @@ export function drawWorld(ctx, world, preview) {
     ctx.fill();
   }
 
+  // dust puffs from hard landings and blasts
+  for (const d of world.dust) {
+    const a = Math.max(0, d.life / d.max);
+    ctx.fillStyle = `rgba(190, 170, 140, ${a * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.size * (1.6 - a * 0.6), 0, Math.PI * 2);
+    ctx.fill();
+  }
   // flames
   for (const f of world.flames) {
     const a = Math.max(0, f.life / f.max);
